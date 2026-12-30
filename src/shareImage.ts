@@ -43,6 +43,35 @@ export function pickBoyEndComment(reason: EndReason): string {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+/**
+ * Collects all characters that may appear on Canvas / Result Image so Google Fonts
+ * unicode-range subsets for Yomogi can be preloaded and guaranteed ready before fillText().
+ */
+export const YOMOGI_RESULT_BASE_CHARS =
+  '絵に描いた餅タイムアップ完食窒息しましたタプタプで強制終了息苦しさ水分ゲージ残り時間ロスタイム食べた餅個廃棄記録ただし絵なので実質本物の餅はよく噛んで食べましょう0123456789.%kcals()（）※：／…！？' +
+  Object.values(END_COMMENTS).flat().join('');
+
+/**
+ * Ensures every Google Fonts unicode-range subset of Yomogi needed for `text`
+ * is fully loaded before drawing onto an offscreen/main Canvas.
+ */
+export async function ensureYomogiLoaded(text: string, timeoutMs = 1500): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  try {
+    const loadPromise = (async () => {
+      // Wait for external Google Fonts stylesheet @font-face rules to register first
+      await document.fonts.ready;
+      await document.fonts.load('24px "Yomogi"', text);
+    })();
+    const timeoutPromise = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, timeoutMs);
+    });
+    await Promise.race([loadPromise, timeoutPromise]);
+  } catch {
+    // Ignore font loading failures when offline
+  }
+}
+
 export function getEndReasonLabel(reason: EndReason): {
   title: string;
   shareMsg: string;

@@ -15,9 +15,11 @@ import { SoundFX } from './sfx';
 import {
   buildShareText,
   dataUrlToPngBlob,
+  ensureYomogiLoaded,
   generateResultImage,
   getEndReasonLabel,
   pickBoyEndComment,
+  YOMOGI_RESULT_BASE_CHARS,
   type ResultShareData,
 } from './shareImage';
 
@@ -185,6 +187,13 @@ export class MochiGame {
   }
 
   async init(): Promise<void> {
+    // Preload all Yomogi unicode-range subsets used on Canvas & Result Image in background
+    const preloadText =
+      YOMOGI_RESULT_BASE_CHARS +
+      TITLE_BUBBLE_LINES.join('') +
+      'ぐるぐる餅を描いて秒で食べまくれ詰まったらお茶長押し飲みすぎ注意はじめるキャンバスに描こうこの幅より大きいとフードロスきなこ倍詰まり注意ジャバジャバ注ぐのどいぶくろ落ち切ればクリア押し込め';
+    void ensureYomogiLoaded(preloadText, 4000);
+
     try {
       await this.boy.load(`${import.meta.env.BASE_URL}boy.png`);
     } catch (err) {
@@ -688,12 +697,24 @@ export class MochiGame {
     this.resultWaste.textContent = `廃棄: ${shareData.wasteCount}個`;
     this.shareHint.classList.add('hidden');
 
-    const cleanScene = this.captureCleanSceneCanvas(boyComment);
-    this.lastResultImageUrl = generateResultImage(cleanScene, shareData);
-    this.resultPreview.src = this.lastResultImageUrl;
-
     this.resultOverlay.classList.remove('hidden');
     this.resultOverlay.setAttribute('aria-hidden', 'false');
+
+    // Generate clean result PNG immediately, and guarantee all Yomogi unicode-range subsets
+    // (e.g. 窒, 質, 残, 噛) are loaded before finalizing the PNG!
+    const requiredChars = `${YOMOGI_RESULT_BASE_CHARS}${labels.title}${boyComment}`;
+    const rebuildSharePng = () => {
+      const cleanScene = this.captureCleanSceneCanvas(boyComment);
+      this.lastResultImageUrl = generateResultImage(cleanScene, shareData);
+      this.resultPreview.src = this.lastResultImageUrl;
+    };
+
+    rebuildSharePng();
+    void ensureYomogiLoaded(requiredChars, 2000).then(() => {
+      if (this.phase === 'result' && this.lastShareData === shareData) {
+        rebuildSharePng();
+      }
+    });
   }
 
   /**
