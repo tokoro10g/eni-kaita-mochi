@@ -281,12 +281,22 @@ export function generateResultImage(
   ctx.restore();
 
   const titleFontSize = title.length <= 8 ? 54 : 46;
+  const titleColor = data.endReason === 'clear' ? '#236e28' : '#c62828';
+  ctx.save();
   ctx.font = `${titleFontSize}px Yomogi, sans-serif`;
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = 'rgba(255, 253, 247, 0.92)';
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  // Outer white paper halo
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(255, 253, 247, 0.94)';
   ctx.strokeText(title, rightCx, 127);
-  ctx.fillStyle = data.endReason === 'clear' ? '#236e28' : '#c62828';
+  // Same-color rounded stroke for clean felt-tip marker boldness (no ugly faux-bold!)
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = titleColor;
+  ctx.strokeText(title, rightCx, 127);
+  ctx.fillStyle = titleColor;
   ctx.fillText(title, rightCx, 127);
+  ctx.restore();
 
   // Score Dashed Box
   const boxY = 152;
@@ -302,11 +312,19 @@ export function generateResultImage(
   ctx.setLineDash([]);
   ctx.restore();
 
+  ctx.save();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#1a1816';
   ctx.font = '48px Yomogi, sans-serif';
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 2.0;
+  ctx.strokeStyle = '#1a1816';
+  ctx.strokeText(`記録: ${data.score} kcal`, rightCx, boxY + 60);
+  ctx.fillStyle = '#1a1816';
   ctx.fillText(`記録: ${data.score} kcal`, rightCx, boxY + 60);
+  ctx.restore();
 
+  ctx.textAlign = 'center';
   ctx.fillStyle = '#b84a14';
   ctx.font = '22px Yomogi, sans-serif';
   ctx.fillText('（※ただし絵なので、実質 0 kcal です）', rightCx, boxY + 104);
