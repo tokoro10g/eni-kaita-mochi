@@ -523,9 +523,7 @@ export class MochiGame {
   private beginNewStroke(start: Vec2): void {
     this.currentStroke = [start];
     this.currentStrokeKinako = Math.random() < KINAKO_PROBABILITY;
-    if (this.currentStrokeKinako) {
-      this.kinakoBannerTimer = 1.2;
-    }
+    this.kinakoBannerTimer = this.currentStrokeKinako ? 0.35 : 0;
   }
 
   private appendStrokePoint(p: Vec2): void {
@@ -547,9 +545,7 @@ export class MochiGame {
         // Keep drawing seamlessly from the intersection point with a fresh kinako roll!
         this.currentStroke = [hit.intersection, p];
         this.currentStrokeKinako = Math.random() < KINAKO_PROBABILITY;
-        if (this.currentStrokeKinako) {
-          this.kinakoBannerTimer = 1.2;
-        }
+        this.kinakoBannerTimer = this.currentStrokeKinako ? 0.35 : 0;
       }
     }
 
@@ -560,11 +556,13 @@ export class MochiGame {
   }
 
   private finishStroke(): void {
+    const wasKinako = this.currentStrokeKinako;
     if (this.currentStroke.length >= 4 && this.phase === 'playing') {
       this.trySpawnMochi(this.currentStroke, this.currentStrokeKinako);
     }
     this.currentStroke = [];
     this.currentStrokeKinako = false;
+    this.kinakoBannerTimer = wasKinako ? 0.25 : 0;
   }
 
   private trySpawnMochi(rawPoints: Vec2[], isKinako: boolean): boolean {
@@ -1345,7 +1343,7 @@ export class MochiGame {
 
     const alpha = this.currentStrokeKinako
       ? 1
-      : Math.min(1, this.kinakoBannerTimer / 0.35);
+      : Math.min(1, this.kinakoBannerTimer / 0.25);
 
     ctx.save();
     ctx.globalAlpha = alpha;
