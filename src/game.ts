@@ -110,6 +110,7 @@ export class MochiGame {
   private nextMochiId = 1;
   private foodLossPopups: FoodLossPopup[] = [];
   private wasteShakeTimer = 0;
+  private isThroatChoking = false;
 
   // Responsive viewport state
   private topExtra = 0; // Extra height added above y=0 on tall devices
@@ -644,6 +645,7 @@ export class MochiGame {
     this.mochis = [];
     this.foodLossPopups = [];
     this.wasteShakeTimer = 0;
+    this.isThroatChoking = false;
     this.currentStroke = [];
     this.drawPointerId = null;
     this.teaPointerId = null;
@@ -660,6 +662,7 @@ export class MochiGame {
     this.drawPointerId = null;
     this.teaPointerId = null;
     this.teaKeyHeld = false;
+    this.isThroatChoking = false;
     this.currentStroke = [];
 
     this.sfx.playEnd(reason === 'clear');
@@ -925,7 +928,8 @@ export class MochiGame {
     this.mochis = this.mochis.filter((m) => m.state !== 'stomach');
 
     // 5. Suffocation gauge update (GDD 4)
-    if (throatResult.maxStuckRatio > 0) {
+    this.isThroatChoking = throatResult.maxStuckRatio > 0;
+    if (this.isThroatChoking) {
       // Rises faster the longer a mochi stagnates in the throat
       const rate = 14 + throatResult.maxStuckRatio * 24;
       this.stats.suffocation = Math.min(100, this.stats.suffocation + rate * dt);
@@ -1375,24 +1379,84 @@ export class MochiGame {
 
   private drawTeaControls(ctx: CanvasRenderingContext2D): void {
     const pressed = this.isPouringTea;
-    const bx = TEA_BTN.x + (pressed ? 2 : 0);
-    const by = TEA_BTN.y + (pressed ? 2 : 0);
+    const urgent =
+      (this.phase === 'playing' || this.phase === 'overtime') &&
+      this.isThroatChoking &&
+      !pressed;
+
+    const pulse = urgent ? Math.sin(this.elapsedTime * 14) : 0;
+    const urgentScale = urgent ? 1 + pulse * 0.065 : 1;
+    const urgentWobbleX = urgent ? Math.sin(this.elapsedTime * 34) * 1.4 : 0;
+    const urgentWobbleY = urgent ? Math.cos(this.elapsedTime * 29) * 1.0 : 0;
+
+    const btnCx = TEA_BTN.x + TEA_BTN.w * 0.5;
+    const btnCy = TEA_BTN.y + TEA_BTN.h * 0.5;
 
     ctx.save();
 
+    // Draw the Tea button with optional urgent pulse & hand-drawn emphasis!
+    ctx.save();
+    ctx.translate(btnCx + urgentWobbleX, btnCy + urgentWobbleY);
+    ctx.scale(urgentScale, urgentScale);
+    const bx = -TEA_BTN.w * 0.5 + (pressed ? 2 : 0);
+    const by = -TEA_BTN.h * 0.5 + (pressed ? 2 : 0);
+
+    // Radiating hand-drawn emphasis ticks + glowing ring when throat is clogged!
+    if (urgent) {
+      const ringAlpha = 0.55 + Math.abs(pulse) * 0.4;
+      ctx.save();
+      ctx.strokeStyle = `rgba(217, 67, 67, ${ringAlpha.toFixed(2)})`;
+      ctx.lineWidth = 3;
+      traceSketchRect(
+        ctx,
+        bx - 6,
+        by - 6,
+        TEA_BTN.w + 12,
+        TEA_BTN.h + 12,
+        this.boilFrame + 55,
+        1.6
+      );
+      ctx.stroke();
+
+      // Little hand-drawn comic emphasis lines around top & left edges
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      const rayExtend = Math.abs(pulse) * 5;
+      const rays: Array<[number, number, number, number]> = [
+        [bx - 8, by + 18, bx - 17 - rayExtend, by + 14],
+        [bx - 9, by + 46, bx - 19 - rayExtend, by + 46],
+        [bx - 8, by + 74, bx - 17 - rayExtend, by + 78],
+        [bx + 18, by - 8, bx + 14, by - 16 - rayExtend],
+        [bx + TEA_BTN.w - 18, by - 8, bx + TEA_BTN.w - 14, by - 16 - rayExtend],
+      ];
+      for (const [x1, y1, x2, y2] of rays) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Button drop shadow (hand-drawn offset)
     if (!pressed) {
-      ctx.fillStyle = '#1a1816';
+      ctx.fillStyle = urgent ? '#c62828' : '#1a1816';
       traceSketchRect(ctx, bx + 3, by + 4, TEA_BTN.w, TEA_BTN.h, this.boilFrame + 51, 1.2);
       ctx.fill();
     }
 
-    // Button body
-    ctx.fillStyle = pressed ? '#bfe6b3' : '#e4f5dc';
+    // Button body (flashes warm alert cream/bright green when clogged)
+    ctx.fillStyle = pressed
+      ? '#bfe6b3'
+      : urgent
+        ? pulse > 0
+          ? '#fff0b3'
+          : '#c8f0b8'
+        : '#e4f5dc';
     traceSketchRect(ctx, bx, by, TEA_BTN.w, TEA_BTN.h, this.boilFrame + 50, 1.3);
     ctx.fill();
-    ctx.strokeStyle = '#1a1816';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = urgent ? '#c62828' : '#1a1816';
+    ctx.lineWidth = urgent ? 3.2 : 2.6;
     ctx.stroke();
 
     // Cute hand-drawn teacup ("湯呑み") icon inside button
@@ -1409,13 +1473,41 @@ export class MochiGame {
     sketchLine(ctx, cupCx + 5, cupY - 4, cupCx + 7, cupY - 14, this.boilFrame + 62, 1.2, 3);
 
     // Label
-    ctx.fillStyle = '#1a1816';
+    ctx.fillStyle = urgent ? '#a81e1e' : '#1a1816';
     ctx.textAlign = 'center';
     ctx.font = '18px Yomogi, sans-serif';
     ctx.fillText('お茶', cupCx, by + 68);
     ctx.font = '11px Yomogi, sans-serif';
-    ctx.fillStyle = '#386b2c';
-    ctx.fillText(pressed ? 'ジャバジャバ！' : '長押しで注ぐ', cupCx, by + 84);
+    ctx.fillStyle = urgent ? '#c62828' : '#386b2c';
+    ctx.fillText(
+      pressed ? 'ジャバジャバ！' : urgent ? '今すぐ長押し！' : '長押しで注ぐ',
+      cupCx,
+      by + 84
+    );
+
+    ctx.restore();
+
+    // Bouncing hand-drawn alert tag right above the Tea button when choking!
+    if (urgent) {
+      const tagW = 84;
+      const tagH = 22;
+      const tagX = btnCx - tagW * 0.5;
+      const tagY = TEA_BTN.y - 34 + Math.abs(pulse) * -3.5;
+
+      ctx.fillStyle = '#fff5e6';
+      traceSketchRect(ctx, tagX, tagY, tagW, tagH, this.boilFrame + 58, 0.9);
+      ctx.fill();
+      ctx.strokeStyle = '#c62828';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.font = '12px Yomogi, sans-serif';
+      ctx.fillStyle = '#c62828';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('詰まったよ！', btnCx, tagY + tagH * 0.5 + 1);
+      ctx.textBaseline = 'alphabetic';
+    }
 
     // Vertical Moisture ("水分 / タプタプ") Gauge
     const gx = MOISTURE_GAUGE.x;
