@@ -120,17 +120,21 @@ export class StomachModel {
     return this.fixedTopY + this.ry;
   }
 
+  private recalculateTargetSize(moisture: number): void {
+    // Endless rubber-balloon expansion based on total mochi area + green tea moisture!
+    // Stays modest early on, then swells progressively toward endgame (and puffs up with tea too!)
+    const baseStomachArea = Math.PI * 46 * 48; // ~6936 px^2
+    const mochiFill = this.totalArea / baseStomachArea;
+    const teaFill = (Math.max(0, Math.min(100, moisture)) / 100) * 2.4;
+    const swell = Math.pow(mochiFill + teaFill, 1.15);
+    this.targetRx = 46 + swell * 16;
+    this.targetRy = 48 + swell * 10;
+  }
+
   addMochi(m: Mochi): void {
     this.totalKcal += m.kcal;
     this.totalArea += m.area;
-
-    // Endless rubber-balloon expansion based on total mochi area in stomach:
-    // Stays modest early on while filling initial volume, then swells progressively toward endgame!
-    const baseStomachArea = Math.PI * 46 * 48; // ~6936 px^2
-    const fillRatio = this.totalArea / baseStomachArea;
-    const swell = Math.pow(fillRatio, 1.15);
-    this.targetRx = 46 + swell * 16;
-    this.targetRy = 48 + swell * 10;
+    this.recalculateTargetSize(0);
 
     // Ordered horizontal rows from bottom upward, fanning center -> left -> right -> outer-left -> outer-right
     // (No collision physics needed; neatly spreads left & right as the stomach expands!)
@@ -179,7 +183,9 @@ export class StomachModel {
     }
   }
 
-  update(dt: number): void {
+  update(dt: number, moisture = 0): void {
+    this.recalculateTargetSize(moisture);
+
     // Elastic balloon inflation
     this.rx += (this.targetRx - this.rx) * Math.min(1, dt * 6);
     this.ry += (this.targetRy - this.ry) * Math.min(1, dt * 6);

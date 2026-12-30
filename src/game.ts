@@ -938,8 +938,8 @@ export class MochiGame {
       this.stats.suffocation = Math.max(0, this.stats.suffocation - 16 * dt);
     }
 
-    // 6. Stomach physics & inflation
-    this.stomach.update(dt);
+    // 6. Stomach physics & inflation (both mochi area and tea moisture!)
+    this.stomach.update(dt, this.stats.moisture);
 
     // 7. Overtime completion check
     if (
