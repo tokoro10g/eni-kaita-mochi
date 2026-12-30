@@ -244,9 +244,9 @@ body {
   box-shadow: 0 1px 0 var(--ink);
 }
 
-.btn-x {
-  background: #1d1f22;
-  color: #fff;
+.btn-share {
+  background: #cfe8ff;
+  color: var(--ink);
 }
 
 .btn-save {

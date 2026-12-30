@@ -66,13 +66,11 @@ export function getEndReasonLabel(reason: EndReason): {
   }
 }
 
-export function buildXShareText(data: ResultShareData): string {
-  const { shareMsg } = getEndReasonLabel(data.endReason);
-  return `【絵に描いた餅】記録：${data.score} kcal（※絵なので実質0kcal） / フードロス：${data.wasteCount}個 / 結果：${shareMsg} #絵に描いた餅`;
-}
+const PUBLIC_GAME_URL = 'https://tokoro10g.github.io/eni-kaita-mochi/';
 
-export function buildXShareUrl(data: ResultShareData): string {
-  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(buildXShareText(data))}`;
+export function buildShareText(data: ResultShareData): string {
+  const { shareMsg } = getEndReasonLabel(data.endReason);
+  return `【絵に描いた餅】記録：${data.score} kcal（※絵なので実質0kcal） / フードロス：${data.wasteCount}個 / 結果：${shareMsg} #絵に描いた餅\n${PUBLIC_GAME_URL}`;
 }
 
 export async function dataUrlToPngBlob(dataUrl: string): Promise<Blob> {

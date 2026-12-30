@@ -13,8 +13,7 @@ import {
 } from './sketchDraw';
 import { SoundFX } from './sfx';
 import {
-  buildXShareText,
-  buildXShareUrl,
+  buildShareText,
   dataUrlToPngBlob,
   generateResultImage,
   getEndReasonLabel,
@@ -142,7 +141,7 @@ export class MochiGame {
   private resultEaten: HTMLElement;
   private resultWaste: HTMLElement;
   private shareHint: HTMLElement;
-  private btnShareX: HTMLButtonElement;
+  private btnShare: HTMLButtonElement;
   private btnSaveImg: HTMLButtonElement;
   private btnRetry: HTMLButtonElement;
   private lastResultImageUrl = '';
@@ -163,7 +162,7 @@ export class MochiGame {
     this.resultEaten = document.getElementById('result-eaten')!;
     this.resultWaste = document.getElementById('result-waste')!;
     this.shareHint = document.getElementById('share-hint')!;
-    this.btnShareX = document.getElementById('btn-share-x') as HTMLButtonElement;
+    this.btnShare = document.getElementById('btn-share') as HTMLButtonElement;
     this.btnSaveImg = document.getElementById('btn-save-img') as HTMLButtonElement;
     this.btnRetry = document.getElementById('btn-retry') as HTMLButtonElement;
 
@@ -368,8 +367,8 @@ export class MochiGame {
       this.downloadResultImage();
     });
 
-    this.btnShareX.addEventListener('click', () => {
-      void this.handleShareX();
+    this.btnShare.addEventListener('click', () => {
+      void this.handleShare();
     });
   }
 
@@ -387,66 +386,77 @@ export class MochiGame {
   }
 
   /**
-   * Shares the result image + text:
-   * 1. On mobile / browsers supporting Web Share API with files (HTTPS or localhost):
-   *    invokes native share sheet with the PNG image attached!
-   * 2. Otherwise (desktop or plain HTTP LAN): copies PNG to clipboard if available,
-   *    opens X compose intent, and displays a concise paste/attach hint.
+   * Standard OS Share Sheet (iOS / Android / supported browsers) via Web Share API:
+   * 1. Shares both the generated PNG image and text via native OS share sheet (Bluesky, X, LINE, etc.).
+   * 2. Falls back to text-only Web Share if file sharing isn't supported.
+   * 3. On desktop/non-Web-Share browsers: copies the PNG image (or text) to clipboard and notifies the user.
    */
-  private async handleShareX(): Promise<void> {
+  private async handleShare(): Promise<void> {
     if (!this.lastShareData || !this.lastResultImageUrl) return;
-    const text = buildXShareText(this.lastShareData);
-    const shareUrl = buildXShareUrl(this.lastShareData);
+    const text = buildShareText(this.lastShareData);
 
     try {
       const blob = await dataUrlToPngBlob(this.lastResultImageUrl);
       const file = new File([blob], 'eni-kaita-mochi.png', { type: 'image/png' });
 
-      // Tier 1: Native Web Share API with image file (iOS Safari / Android Chrome on HTTPS/localhost)
-      if (
-        typeof navigator.share === 'function' &&
-        typeof navigator.canShare === 'function' &&
-        navigator.canShare({ files: [file] })
-      ) {
+      // Tier 1: Native OS Share Sheet with PNG image + text (iOS Safari / Android Chrome on HTTPS)
+      if (typeof navigator.share === 'function') {
+        if (
+          typeof navigator.canShare === 'function' &&
+          navigator.canShare({ files: [file] })
+        ) {
+          await navigator.share({
+            title: '絵に描いた餅',
+            text,
+            files: [file],
+          });
+          return;
+        }
+
+        // Tier 2: Native OS Share Sheet (text only, if device disallows file attachment)
         await navigator.share({
-          files: [file],
+          title: '絵に描いた餅',
           text,
         });
+        this.showShareHint('テキストを共有しました。画像は「画像を保存」から添付できます！');
         return;
       }
 
-      // Tier 2: Copy image to clipboard (works on Desktop HTTPS/localhost) + open X intent
-      let copied = false;
+      // Tier 3: Desktop / non-HTTPS fallback — copy PNG image (or text) to clipboard
       if (
         typeof navigator.clipboard?.write === 'function' &&
         typeof ClipboardItem !== 'undefined'
       ) {
         try {
           await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-          copied = true;
+          this.showShareHint(
+            '画像をクリップボードにコピーしました！お好きなSNSに貼り付けてシェアしてね'
+          );
+          return;
         } catch {
-          copied = false;
+          // Fall through to text copy
         }
       }
 
-      window.open(shareUrl, '_blank', 'noopener,noreferrer');
-
-      if (copied) {
-        this.showShareHint(
-          '画像をクリップボードにコピーしました！Xの投稿画面で貼り付け（Ctrl+V / ペースト）してね'
-        );
-      } else {
-        this.showShareHint(
-          'Xの仕様上リンクだけでは画像を添付できません。「画像を保存」して投稿に添付してね！（※HTTPS公開後はスマホ共有シートから画像付きで直接シェアできます）'
-        );
+      if (typeof navigator.clipboard?.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(text);
+          this.showShareHint(
+            'シェア文をコピーしました！画像も「画像を保存」してSNSに投稿してね'
+          );
+          return;
+        } catch {
+          // Fall through to save hint
+        }
       }
+
+      this.showShareHint(
+        'お使いの環境では共有メニューが開けませんでした。「画像を保存」してシェアしてね！（※HTTPS公開後はスマホの共有シートから画像付きでシェアできます）'
+      );
     } catch (err) {
       // Ignore user cancelling native share sheet
       if (err instanceof DOMException && err.name === 'AbortError') return;
-      window.open(shareUrl, '_blank', 'noopener,noreferrer');
-      this.showShareHint(
-        '「画像を保存」してからXの投稿画面に添付してね！'
-      );
+      this.showShareHint('共有できませんでした。「画像を保存」してシェアしてね！');
     }
   }
 
