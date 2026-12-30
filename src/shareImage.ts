@@ -261,19 +261,36 @@ export function generateResultImage(
 
   const { title } = getEndReasonLabel(data.endReason);
 
-  // Title & Outcome
+  // Subtle game title header + HUGE dramatic outcome headline!
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#1a1816';
-  ctx.font = '40px Yomogi, sans-serif';
-  ctx.fillText('絵に描いた餅', rightCx, 78);
+  ctx.fillStyle = '#5a5248';
+  ctx.font = '24px Yomogi, sans-serif';
+  ctx.fillText('― 絵に描いた餅 ―', rightCx, 62);
 
-  ctx.font = '30px Yomogi, sans-serif';
-  ctx.fillStyle = data.endReason === 'clear' ? '#2e7d32' : '#c62828';
-  ctx.fillText(title, rightCx, 122);
+  // Soft sketchy highlighter strip behind the big outcome punchline
+  const badgeColor =
+    data.endReason === 'clear'
+      ? 'rgba(218, 245, 210, 0.85)'
+      : data.endReason === 'waterlogged'
+        ? 'rgba(216, 242, 214, 0.85)'
+        : 'rgba(255, 224, 224, 0.88)';
+  ctx.save();
+  ctx.fillStyle = badgeColor;
+  traceSketchRect(ctx, rightX + 12, 82, rightW - 24, 58, 148, 1.5);
+  ctx.fill();
+  ctx.restore();
+
+  const titleFontSize = title.length <= 8 ? 54 : 46;
+  ctx.font = `${titleFontSize}px Yomogi, sans-serif`;
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(255, 253, 247, 0.92)';
+  ctx.strokeText(title, rightCx, 127);
+  ctx.fillStyle = data.endReason === 'clear' ? '#236e28' : '#c62828';
+  ctx.fillText(title, rightCx, 127);
 
   // Score Dashed Box
-  const boxY = 140;
-  const boxH = 136;
+  const boxY = 152;
+  const boxH = 128;
   ctx.save();
   ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
   traceSketchRect(ctx, rightX, boxY, rightW, boxH, 155, 1.6);
@@ -287,12 +304,12 @@ export function generateResultImage(
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1a1816';
-  ctx.font = '50px Yomogi, sans-serif';
-  ctx.fillText(`記録: ${data.score} kcal`, rightCx, boxY + 64);
+  ctx.font = '48px Yomogi, sans-serif';
+  ctx.fillText(`記録: ${data.score} kcal`, rightCx, boxY + 60);
 
   ctx.fillStyle = '#b84a14';
-  ctx.font = '23px Yomogi, sans-serif';
-  ctx.fillText('（※ただし絵なので、実質 0 kcal です）', rightCx, boxY + 110);
+  ctx.font = '22px Yomogi, sans-serif';
+  ctx.fillText('（※ただし絵なので、実質 0 kcal です）', rightCx, boxY + 104);
 
   // Side-by-side Horizontal Gauges (Suffocation + Green Moisture)
   const gaugeY = 326;
