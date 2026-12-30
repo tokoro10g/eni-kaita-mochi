@@ -43,12 +43,20 @@ export function pickBoyEndComment(reason: EndReason): string {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+const OFFICIAL_PSA_LINES = [
+  '【食品による窒息事故防止に関するお願い】',
+  '本物の餅はあらかじめ小さく切り、お茶や汁物等で喉を潤してから',
+  'ゆっくりとよく噛んでお召し上がりください。吸引・丸呑みは大変危険です。',
+  '万一喉に詰まった際は速やかに119番通報および背部叩打法等の応急処置を。',
+];
+
 /**
  * Collects all characters that may appear on Canvas / Result Image so Google Fonts
  * unicode-range subsets for Yomogi can be preloaded and guaranteed ready before fillText().
  */
 export const YOMOGI_RESULT_BASE_CHARS =
-  '絵に描いた餅タイムアップ完食窒息しましたタプタプで強制終了息苦しさ水分ゲージ残り時間ロスタイム食べた餅個廃棄記録ただし絵なので実質本物の餅はよく噛んで食べましょう0123456789.%kcals()（）※：／…！？' +
+  '絵に描いた餅タイムアップ完食窒息しましたタプタプで強制終了息苦しさ水分ゲージ残り時間ロスタイム食べた餅個廃棄記録ただし絵なので実質0123456789.%kcals()（）※：／…！？' +
+  OFFICIAL_PSA_LINES.join('') +
   Object.values(END_COMMENTS).flat().join('');
 
 /**
@@ -256,16 +264,16 @@ export function generateResultImage(
   // Title & Outcome
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1a1816';
-  ctx.font = '42px Yomogi, sans-serif';
-  ctx.fillText('絵に描いた餅', rightCx, 88);
+  ctx.font = '40px Yomogi, sans-serif';
+  ctx.fillText('絵に描いた餅', rightCx, 78);
 
-  ctx.font = '32px Yomogi, sans-serif';
+  ctx.font = '30px Yomogi, sans-serif';
   ctx.fillStyle = data.endReason === 'clear' ? '#2e7d32' : '#c62828';
-  ctx.fillText(title, rightCx, 138);
+  ctx.fillText(title, rightCx, 122);
 
   // Score Dashed Box
-  const boxY = 160;
-  const boxH = 148;
+  const boxY = 140;
+  const boxH = 136;
   ctx.save();
   ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
   traceSketchRect(ctx, rightX, boxY, rightW, boxH, 155, 1.6);
@@ -279,15 +287,15 @@ export function generateResultImage(
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1a1816';
-  ctx.font = '54px Yomogi, sans-serif';
-  ctx.fillText(`記録: ${data.score} kcal`, rightCx, boxY + 72);
+  ctx.font = '50px Yomogi, sans-serif';
+  ctx.fillText(`記録: ${data.score} kcal`, rightCx, boxY + 64);
 
   ctx.fillStyle = '#b84a14';
-  ctx.font = '24px Yomogi, sans-serif';
-  ctx.fillText('（※ただし絵なので、実質 0 kcal です）', rightCx, boxY + 120);
+  ctx.font = '23px Yomogi, sans-serif';
+  ctx.fillText('（※ただし絵なので、実質 0 kcal です）', rightCx, boxY + 110);
 
   // Side-by-side Horizontal Gauges (Suffocation + Green Moisture)
-  const gaugeY = 368;
+  const gaugeY = 326;
   const gaugeGap = 24;
   const gaugeW = Math.floor((rightW - gaugeGap) * 0.5);
   const suffColor =
@@ -305,7 +313,7 @@ export function generateResultImage(
     rightX,
     gaugeY,
     gaugeW,
-    26,
+    24,
     '息苦しさ',
     data.suffocation,
     suffColor,
@@ -317,7 +325,7 @@ export function generateResultImage(
     rightX + gaugeW + gaugeGap,
     gaugeY,
     gaugeW,
-    26,
+    24,
     '水分ゲージ',
     data.moisture,
     moistColor,
@@ -326,8 +334,8 @@ export function generateResultImage(
   );
 
   // 3 Mini Stat Boxes: Remaining Time / Eaten / Waste
-  const statY = 432;
-  const statH = 96;
+  const statY = 374;
+  const statH = 92;
   const statGap = 16;
   const statW = Math.floor((rightW - statGap * 2) / 3);
 
@@ -368,11 +376,28 @@ export function generateResultImage(
     163
   );
 
-  // Bottom PSA line
+  // Deadpan ultra-serious official-style choking prevention notice box!
+  const psaY = 486;
+  const psaH = 136;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 250, 242, 0.92)';
+  traceSketchRect(ctx, rightX, psaY, rightW, psaH, 175, 1.3);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(130, 52, 42, 0.72)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#555';
-  ctx.font = '22px Yomogi, sans-serif';
-  ctx.fillText('※本物の餅はよく噛んで食べましょう', rightCx, 594);
+  ctx.fillStyle = '#8a2b22';
+  ctx.font = '18px Yomogi, sans-serif';
+  ctx.fillText(OFFICIAL_PSA_LINES[0], rightCx, psaY + 30);
+
+  ctx.fillStyle = '#443e38';
+  ctx.font = '15px Yomogi, sans-serif';
+  ctx.fillText(OFFICIAL_PSA_LINES[1], rightCx, psaY + 62);
+  ctx.fillText(OFFICIAL_PSA_LINES[2], rightCx, psaY + 88);
+  ctx.fillText(OFFICIAL_PSA_LINES[3], rightCx, psaY + 114);
+  ctx.restore();
 
   return out.toDataURL('image/png');
 }

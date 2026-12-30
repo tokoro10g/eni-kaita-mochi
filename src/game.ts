@@ -191,7 +191,7 @@ export class MochiGame {
     const preloadText =
       YOMOGI_RESULT_BASE_CHARS +
       TITLE_BUBBLE_LINES.join('') +
-      'ぐるぐる餅を描いて秒で食べまくれ詰まったらお茶長押し飲みすぎ注意はじめるキャンバスに描こうこの幅より大きいとフードロスきなこ倍詰まり注意ジャバジャバ注ぐのどいぶくろ落ち切ればクリア押し込め';
+      'ぐるぐる餅を描いて秒で食べまくれ詰まったらお茶長押し飲みすぎ注意はじめるキャンバスに描こうこの幅より大きいとフードロスきなこ倍詰まり注意ジャバジャバ注ぐのどいぶくろ落ち切ればクリア押し込め絶対にマネしないでください';
     void ensureYomogiLoaded(preloadText, 4000);
 
     try {
@@ -1089,6 +1089,19 @@ export class MochiGame {
       ctx.font = '11px Yomogi, sans-serif';
       ctx.fillStyle = 'rgba(180, 75, 60, 0.72)';
       ctx.fillText('← この幅より大きいとフードロス →', mouthCenterX, this.drawZoneBottomY - 14);
+    }
+
+    // TV variety-show style deadpan safety telop at top-right of canvas!
+    if (this.phase === 'playing' || this.phase === 'overtime') {
+      const telopX = VIRTUAL_WIDTH - 22;
+      const telopY = this.drawZoneTopY + 26;
+      ctx.font = '11px Yomogi, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255, 253, 247, 0.9)';
+      ctx.strokeText('※絶対にマネしないでください', telopX, telopY);
+      ctx.fillStyle = 'rgba(155, 42, 34, 0.85)';
+      ctx.fillText('※絶対にマネしないでください', telopX, telopY);
     }
 
     ctx.restore();
