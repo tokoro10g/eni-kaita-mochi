@@ -132,13 +132,42 @@ export class StomachModel {
     this.targetRx = 46 + swell * 16;
     this.targetRy = 48 + swell * 10;
 
-    // Low-discrepancy golden-ratio spread so mochi distribute cleanly across the stomach
+    // Ordered horizontal rows from bottom upward, fanning center -> left -> right -> outer-left -> outer-right
+    // (No collision physics needed; neatly spreads left & right as the stomach expands!)
     const k = this.insertedCount++;
-    const phi = 0.61803398875;
-    const sqrt2Frac = 0.41421356237;
-    const u = (((k * phi + 0.25) % 1) * 2 - 1) * 0.88;
-    const vRaw = (k * sqrt2Frac + 0.55) % 1;
-    const v = 0.2 + Math.pow(vRaw, 0.72) * 0.74;
+    const orderedSlots: Array<{ u: number; v: number }> = [
+      // Row 0 (bottom)
+      { u: 0.0, v: 0.88 },
+      { u: -0.36, v: 0.88 },
+      { u: 0.36, v: 0.88 },
+      { u: -0.72, v: 0.86 },
+      { u: 0.72, v: 0.86 },
+      // Row 1 (lower-mid, staggered)
+      { u: -0.18, v: 0.68 },
+      { u: 0.18, v: 0.68 },
+      { u: -0.54, v: 0.68 },
+      { u: 0.54, v: 0.68 },
+      { u: -0.84, v: 0.66 },
+      { u: 0.84, v: 0.66 },
+      // Row 2 (upper-mid)
+      { u: 0.0, v: 0.48 },
+      { u: -0.36, v: 0.48 },
+      { u: 0.36, v: 0.48 },
+      { u: -0.7, v: 0.48 },
+      { u: 0.7, v: 0.48 },
+      // Row 3 (upper)
+      { u: -0.2, v: 0.28 },
+      { u: 0.2, v: 0.28 },
+      { u: -0.56, v: 0.28 },
+      { u: 0.56, v: 0.28 },
+    ];
+    const baseSlot = orderedSlots[k % orderedSlots.length];
+    // Slight deterministic offset on subsequent wraps (>20 mochi) so layers look rich
+    const wrap = Math.floor(k / orderedSlots.length);
+    const jitterU = wrap === 0 ? 0 : ((wrap % 2 === 1 ? 1 : -1) * 0.07);
+    const jitterV = wrap === 0 ? 0 : ((wrap % 3) - 1) * 0.05;
+    const u = Math.max(-0.88, Math.min(0.88, baseSlot.u + jitterU));
+    const v = Math.max(0.2, Math.min(0.92, baseSlot.v + jitterV));
 
     m.angularVel = (Math.random() - 0.5) * 2.4;
     this.activeSlots.push({ mochi: m, u, v });

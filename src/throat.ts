@@ -91,14 +91,30 @@ export class ThroatModel {
     throatMochis.sort((a, b) => b.y - a.y);
 
     let maxStuckRatio = 0;
+    // Track how many mochi are backed up at/above the mouth entrance so they fan out
+    // cleanly left-and-right in ordered rows instead of forming a tall 1-column vertical pole!
+    let backupOrder = 0;
+    const backupLanePattern = [0, -1, 1];
 
     for (let idx = 0; idx < throatMochis.length; idx++) {
       const m = throatMochis[idx];
 
-      // Center mochi horizontally into the throat tube
-      const dxCenter = this.centerX - m.x;
-      m.vx += dxCenter * 28 * dt;
-      m.vx *= Math.exp(-10 * dt);
+      // Determine horizontal target: centered inside the throat tube, or fanned left/right in mouth if backed up
+      const isBackedUpAtMouth = idx > 0 && m.y < this.topY + 6;
+      let targetX = this.centerX;
+      let backupRow = 0;
+      if (isBackedUpAtMouth) {
+        const slot = backupOrder++;
+        backupRow = Math.floor(slot / 3);
+        const lane = backupLanePattern[slot % 3];
+        // Spread across the open mouth cavity (~96px wide) cleanly left/center/right
+        const spread = Math.min(30, BOY_LAYOUT.mouthWidth * 0.31);
+        targetX = BOY_LAYOUT.mouthCenterX + lane * spread;
+      }
+
+      const dxTarget = targetX - m.x;
+      m.vx += dxTarget * 26 * dt;
+      m.vx *= Math.exp(-9.5 * dt);
       m.x += m.vx * dt;
 
       // Find nearest throat node
@@ -164,18 +180,30 @@ export class ThroatModel {
         if (m.vy > maxVy) m.vy = maxVy;
       }
 
-      // Simple mochi-to-mochi vertical stacking inside throat
+      // Mochi stacking:
+      // - Inside the narrow throat tube: stack along the tube.
+      // - Backed up at the mouth: arrange in compact ordered rows (3 per row) instead of a vertical pole!
       if (idx > 0) {
         const lower = throatMochis[idx - 1];
-        const minDist = (m.radius + lower.radius) * 0.72;
-        const dy = lower.y - m.y;
-        if (dy < minDist) {
-          const overlap = minDist - dy;
-          m.y -= overlap * 0.65;
-          // Transfer a bit of downward weight to the lower mochi
-          lower.vy += Math.max(0, m.vy * 0.25) * dt * 10;
+        if (isBackedUpAtMouth) {
+          const rowFloorY = this.topY - 8 - backupRow * 24;
+          if (m.y > rowFloorY) {
+            m.y += (rowFloorY - m.y) * Math.min(1, dt * 12);
+          }
           if (m.vy > lower.vy) {
             m.vy = lower.vy;
+          }
+        } else {
+          const minDist = (m.radius + lower.radius) * 0.72;
+          const dy = lower.y - m.y;
+          if (dy < minDist) {
+            const overlap = minDist - dy;
+            m.y -= overlap * 0.65;
+            // Transfer a bit of downward weight to the lower mochi
+            lower.vy += Math.max(0, m.vy * 0.25) * dt * 10;
+            if (m.vy > lower.vy) {
+              m.vy = lower.vy;
+            }
           }
         }
       }

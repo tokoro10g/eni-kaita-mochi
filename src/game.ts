@@ -524,7 +524,7 @@ export class MochiGame {
     this.currentStroke = [start];
     this.currentStrokeKinako = Math.random() < KINAKO_PROBABILITY;
     if (this.currentStrokeKinako) {
-      this.kinakoBannerTimer = 0.9;
+      this.kinakoBannerTimer = 1.2;
     }
   }
 
@@ -548,7 +548,7 @@ export class MochiGame {
         this.currentStroke = [hit.intersection, p];
         this.currentStrokeKinako = Math.random() < KINAKO_PROBABILITY;
         if (this.currentStrokeKinako) {
-          this.kinakoBannerTimer = 0.9;
+          this.kinakoBannerTimer = 1.2;
         }
       }
     }
@@ -1031,8 +1031,9 @@ export class MochiGame {
       }
     }
 
-    // 9. Active drawing stroke & "フードロス！" rejection popups
+    // 9. Active drawing stroke, fixed Kinako banner, & "フードロス！" rejection popups
     this.drawCurrentStroke(ctx);
+    this.drawKinakoBanner(ctx);
     this.drawFoodLossPopups(ctx);
 
     // 10. Tea button & moisture gauge (bottom-right)
@@ -1311,15 +1312,53 @@ export class MochiGame {
       ctx.lineTo(this.currentStroke[i].x, this.currentStroke[i].y);
     }
     ctx.stroke();
+    ctx.restore();
+  }
 
-    // Kinako alert tag near pen tip!
-    if (this.currentStrokeKinako) {
-      const tip = this.currentStroke[this.currentStroke.length - 1];
-      ctx.font = '14px Yomogi, sans-serif';
-      ctx.fillStyle = '#a86510';
-      ctx.textAlign = 'left';
-      ctx.fillText('きなこ！(2倍/詰まり注意)', Math.min(200, tip.x + 10), tip.y - 10);
+  /**
+   * Fixed, unmistakable Kinako alert positioned at the top ~1/4 of the artist's canvas
+   * so it is never hidden beneath the player's finger!
+   */
+  private drawKinakoBanner(ctx: CanvasRenderingContext2D): void {
+    if (this.phase !== 'playing') return;
+    if (!this.currentStrokeKinako && this.kinakoBannerTimer <= 0) return;
+
+    const canvasInnerTop = this.drawZoneTopY + 12;
+    const canvasInnerBottom = this.drawZoneBottomY - 8;
+    const bannerY = canvasInnerTop + (canvasInnerBottom - canvasInnerTop) * 0.22;
+    const bannerW = 266;
+    const bannerH = 38;
+    const bannerX = (VIRTUAL_WIDTH - bannerW) * 0.5;
+
+    const alpha = this.currentStrokeKinako
+      ? 1
+      : Math.min(1, this.kinakoBannerTimer / 0.35);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Warm ochre hand-drawn banner card
+    ctx.fillStyle = '#fff3d4';
+    traceSketchRect(ctx, bannerX, bannerY - bannerH * 0.5, bannerW, bannerH, this.boilFrame + 145, 1.4);
+    ctx.fill();
+    ctx.strokeStyle = '#b56e12';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Decorative kinako powder dots on left & right inside banner
+    ctx.fillStyle = '#c98a2c';
+    for (const dx of [-114, -106, 106, 114]) {
+      ctx.beginPath();
+      ctx.arc(VIRTUAL_WIDTH * 0.5 + dx, bannerY - 4, 2.2, 0, Math.PI * 2);
+      ctx.arc(VIRTUAL_WIDTH * 0.5 + dx * 0.96, bannerY + 6, 1.8, 0, Math.PI * 2);
+      ctx.fill();
     }
+
+    ctx.font = '15px Yomogi, sans-serif';
+    ctx.fillStyle = '#8f5208';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('きなこ餅！（2倍・詰まり注意）', VIRTUAL_WIDTH * 0.5, bannerY + 1);
     ctx.restore();
   }
 
