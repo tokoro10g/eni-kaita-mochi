@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#fdfbf7" />
+    <title>絵に描いた餅</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Yomogi&family=Zen+Kurenaido&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <div class="canvas-stage">
+        <canvas id="game-canvas"></canvas>
+        <a
+          id="title-credit"
+          class="title-credit"
+          href="https://bsky.app/profile/tokor.org"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          作：Tokoro<br />絵：Tokoro
+        </a>
+      </div>
+
+      <!-- Result / Share Modal Overlay (hand-drawn sketchbook card) -->
+      <div id="result-overlay" class="overlay hidden" aria-hidden="true">
+        <div class="sketch-card">
+          <div class="tape-top"></div>
+          <h2 id="result-title" class="result-title">タイムアップ！</h2>
+          <p id="result-subtitle" class="result-subtitle"></p>
+
+          <div class="result-image-wrap">
+            <img id="result-preview" alt="結果画像" />
+          </div>
+
+          <div class="score-box">
+            <div class="score-main">
+              <span class="score-label">記録</span>
+              <span id="result-score" class="score-value">0 kcal</span>
+            </div>
+            <p class="score-punchline">（※ただし絵なので、実質 0 kcal です）</p>
+            <div class="score-details">
+              <span id="result-eaten">食べた餅: 0個</span>
+              <span id="result-waste">廃棄: 0個</span>
+            </div>
+          </div>
+
+          <p class="psa-note">※本物の餅はよく噛んで食べましょう</p>
+          <p id="share-hint" class="share-hint hidden"></p>
+
+          <div class="result-actions">
+            <button id="btn-share-x" class="sketch-btn btn-x" type="button">
+              Xでシェア
+            </button>
+            <button id="btn-save-img" class="sketch-btn btn-save" type="button">
+              画像を保存
+            </button>
+            <button id="btn-retry" class="sketch-btn btn-retry" type="button">
+              もう一回描く！
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
