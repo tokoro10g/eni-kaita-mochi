@@ -579,16 +579,16 @@ export class MochiGame {
       y: pt.y - metrics.centroid.y,
     }));
 
-    // Effective radius for circular throat collision approximation (GDD 5)
-    // Weighted blend of bounding half-width and equivalent circle radius
-    const equivRadius = Math.sqrt(metrics.area / Math.PI);
-    const radius = Math.max(8, metrics.width * 0.34 + equivRadius * 0.32);
+    // Effective horizontal half-width for throat wall contact (based on actual horizontal width,
+    // NOT vertical height, so tall skinny mochi never falsely jam in the throat!)
+    const radius = Math.max(8, metrics.width * 0.5 * 0.92);
 
     const kcal = Math.round(metrics.area * KCAL_PER_AREA * (isKinako ? 2.0 : 1.0));
 
     // Generate deterministic kinako powder speckles inside the mochi
     const speckles: Vec2[] = [];
     if (isKinako) {
+      const equivRadius = Math.sqrt(metrics.area / Math.PI);
       const count = Math.min(18, Math.max(5, Math.floor(metrics.area / 180)));
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2 + i * 0.7;

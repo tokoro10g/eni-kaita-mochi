@@ -24,8 +24,8 @@ export class ThroatModel {
     const span = this.bottomY - this.topY;
     for (let i = 0; i < THROAT_NODE_COUNT; i++) {
       const t = i / (THROAT_NODE_COUNT - 1);
-      // Slightly wider funnel at top (mouth entry), tighter in the middle throat
-      const baseHalfWidth = i === 0 ? 30 : i === 1 ? 24 : 21;
+      // Slightly wider funnel at top (mouth entry), consistent comfortable passage down throat
+      const baseHalfWidth = i === 0 ? 31 : i === 1 ? 25 : 22;
       this.nodes.push({
         y: this.topY + span * t,
         baseHalfWidth,
@@ -91,29 +91,31 @@ export class ThroatModel {
     throatMochis.sort((a, b) => b.y - a.y);
 
     let maxStuckRatio = 0;
-    // Track how many mochi are backed up at/above the mouth entrance so they fan out
-    // cleanly left-and-right in ordered rows instead of forming a tall 1-column vertical pole!
+    // Only fan mochi left/right at the mouth when the throat entrance is ACTUALLY clogged,
+    // so normal/narrow mochi flow down continuously at high frequency!
+    let entranceClogged = false;
     let backupOrder = 0;
     const backupLanePattern = [0, -1, 1];
 
     for (let idx = 0; idx < throatMochis.length; idx++) {
       const m = throatMochis[idx];
 
-      // Determine horizontal target: centered inside the throat tube, or fanned left/right in mouth if backed up
-      const isBackedUpAtMouth = idx > 0 && m.y < this.topY + 6;
+      // Determine if this mochi is genuinely waiting behind a clog at the mouth entrance
+      const isBackedUpAtMouth =
+        idx > 0 && entranceClogged && m.y < this.topY + 8;
+
       let targetX = this.centerX;
       let backupRow = 0;
       if (isBackedUpAtMouth) {
         const slot = backupOrder++;
         backupRow = Math.floor(slot / 3);
         const lane = backupLanePattern[slot % 3];
-        // Spread across the open mouth cavity (~96px wide) cleanly left/center/right
         const spread = Math.min(30, BOY_LAYOUT.mouthWidth * 0.31);
         targetX = BOY_LAYOUT.mouthCenterX + lane * spread;
       }
 
       const dxTarget = targetX - m.x;
-      m.vx += dxTarget * 26 * dt;
+      m.vx += dxTarget * 28 * dt;
       m.vx *= Math.exp(-9.5 * dt);
       m.x += m.vx * dt;
 
@@ -133,56 +135,54 @@ export class ThroatModel {
         n0.baseHalfWidth * (1 - frac) + n1.baseHalfWidth * frac;
       const waveVal = Math.sin(this.peristalsisPhase - nodeFloat * 0.85);
 
-      // Displacement = how much wider the mochi is than the resting throat half-width
+      // Displacement = how much wider the mochi's HORIZONTAL half-width is than the throat
       const excessWidth = Math.max(0, m.radius - restHalf);
 
-      // Gravity + peristalsis push downward
-      // Peristalsis helps push appropriately-sized mochi downward smoothly
-      const gravity = 240;
-      const peristalsisPush = (waveVal > 0 ? waveVal * 95 : 15) + 40;
+      // Brisk gravity + peristalsis so appropriately-sized mochi drop continuously and snappily!
+      const gravity = 360;
+      const peristalsisPush = (waveVal > 0 ? waveVal * 115 : 25) + 55;
 
-      // Restoring squeeze force creates friction proportional to:
-      // - excessWidth^1.35 (tighter mochi -> dramatically more friction!)
-      // - irregularity (spiky/weird shape -> catches on throat!)
-      // - kinako multiplier (dry powder -> sticks to throat!)
-      const irrFactor = 1 + (m.irregularity - 1) * 0.85;
-      const kinakoFactor = m.isKinako ? 2.15 : 1.0;
-      const teaFrictionMult = isPouringTea ? 0.24 : 1.0;
-
-      // Base friction even for small mochi (especially kinako) + squeeze friction
-      const squeezeFriction =
-        (16 + Math.pow(excessWidth, 1.38) * 14.5) *
-        irrFactor *
-        kinakoFactor *
-        teaFrictionMult;
+      // Friction:
+      // - If narrower than the throat (excessWidth === 0, e.g. tall skinny mochi): minimal drag, never falsely jams!
+      // - If wider than the throat (excessWidth > 0): scales strongly with wall squeeze, irregularity, and kinako.
+      const teaFrictionMult = isPouringTea ? 0.22 : 1.0;
+      let squeezeFriction: number;
+      if (excessWidth <= 0.2) {
+        squeezeFriction = (m.isKinako ? 95 : 15) * teaFrictionMult;
+      } else {
+        const irrFactor = 1 + Math.min(2.0, m.irregularity - 1) * 0.55;
+        const kinakoFactor = m.isKinako ? 2.0 : 1.0;
+        squeezeFriction =
+          (22 + Math.pow(excessWidth, 1.45) * 16.5) *
+          irrFactor *
+          kinakoFactor *
+          teaFrictionMult;
+      }
 
       // Extra downward thrust from green tea stream
-      const teaThrust = isPouringTea ? 250 : 0;
+      const teaThrust = isPouringTea ? 300 : 0;
 
       // Net vertical acceleration
       const drive = gravity + peristalsisPush + teaThrust;
       let netAccel = drive - squeezeFriction;
 
-      // If friction overcomes drive, mochi stalls (doesn't fly upward!)
       if (netAccel < 0) {
-        // Strong damping / sticking
+        // Friction overcomes drive -> mochi stalls/clogs
         m.vy *= Math.exp(-12 * dt);
-        // Tiny creep only if barely stuck, otherwise dead stuck
         if (Math.abs(netAccel) < 40) {
           m.vy += 8 * dt;
         }
       } else {
         m.vy += netAccel * dt;
-        // Terminal velocity inside throat depends on tightness
         const maxVy = isPouringTea
-          ? 240
-          : Math.max(22, 165 - excessWidth * 4.5);
+          ? 320
+          : Math.max(26, 255 - excessWidth * 7.5);
         if (m.vy > maxVy) m.vy = maxVy;
       }
 
       // Mochi stacking:
-      // - Inside the narrow throat tube: stack along the tube.
-      // - Backed up at the mouth: arrange in compact ordered rows (3 per row) instead of a vertical pole!
+      // - Backed up behind a clogged throat entrance: fan out in compact 3-wide ordered rows at mouth.
+      // - Flowing inside throat: gentle spacing only when actually colliding with a slower lower mochi.
       if (idx > 0) {
         const lower = throatMochis[idx - 1];
         if (isBackedUpAtMouth) {
@@ -194,13 +194,12 @@ export class ThroatModel {
             m.vy = lower.vy;
           }
         } else {
-          const minDist = (m.radius + lower.radius) * 0.72;
+          const minDist = Math.min(34, (m.radius + lower.radius) * 0.55);
           const dy = lower.y - m.y;
           if (dy < minDist) {
             const overlap = minDist - dy;
-            m.y -= overlap * 0.65;
-            // Transfer a bit of downward weight to the lower mochi
-            lower.vy += Math.max(0, m.vy * 0.25) * dt * 10;
+            m.y -= overlap * 0.45;
+            lower.vy += Math.max(0, m.vy * 0.3) * dt * 10;
             if (m.vy > lower.vy) {
               m.vy = lower.vy;
             }
@@ -209,9 +208,15 @@ export class ThroatModel {
       }
 
       m.y += m.vy * dt;
-      // Gently dampen rotation inside throat
+      // Gently straighten orientation upright inside throat so vertical mochi align naturally
       m.angularVel *= Math.exp(-8 * dt);
+      m.angle *= Math.exp(-6 * dt);
       m.angle += m.angularVel * dt;
+
+      // Mark throat entrance clogged if a mochi in the upper throat is slow/stagnating
+      if (m.y < this.topY + 56 && m.vy < 45) {
+        entranceClogged = true;
+      }
 
       // Check if mochi is stagnating (slow speed)
       if (m.vy < 18) {
@@ -225,7 +230,7 @@ export class ThroatModel {
       // Did it pass into the stomach?
       if (m.y >= this.bottomY) {
         m.state = 'stomach';
-        m.vy = Math.max(m.vy, 70);
+        m.vy = Math.max(m.vy, 90);
         onEnterStomach(m);
       }
     }
