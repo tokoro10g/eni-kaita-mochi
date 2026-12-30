@@ -245,12 +245,20 @@ body {
 }
 
 .btn-share {
+  grid-column: 1 / -1;
   background: #cfe8ff;
   color: var(--ink);
+  font-size: 1.08rem;
+}
+
+.btn-copy {
+  background: #f0f0eb;
+  font-size: 0.94rem;
 }
 
 .btn-save {
   background: #f3e8c8;
+  font-size: 0.94rem;
 }
 
 .btn-retry {

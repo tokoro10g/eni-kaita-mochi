@@ -142,6 +142,7 @@ export class MochiGame {
   private resultWaste: HTMLElement;
   private shareHint: HTMLElement;
   private btnShare: HTMLButtonElement;
+  private btnCopyText: HTMLButtonElement;
   private btnSaveImg: HTMLButtonElement;
   private btnRetry: HTMLButtonElement;
   private lastResultImageUrl = '';
@@ -163,6 +164,7 @@ export class MochiGame {
     this.resultWaste = document.getElementById('result-waste')!;
     this.shareHint = document.getElementById('share-hint')!;
     this.btnShare = document.getElementById('btn-share') as HTMLButtonElement;
+    this.btnCopyText = document.getElementById('btn-copy-text') as HTMLButtonElement;
     this.btnSaveImg = document.getElementById('btn-save-img') as HTMLButtonElement;
     this.btnRetry = document.getElementById('btn-retry') as HTMLButtonElement;
 
@@ -370,6 +372,48 @@ export class MochiGame {
     this.btnShare.addEventListener('click', () => {
       void this.handleShare();
     });
+
+    this.btnCopyText.addEventListener('click', () => {
+      void this.handleCopyShareText();
+    });
+  }
+
+  private async handleCopyShareText(): Promise<void> {
+    if (!this.lastShareData) return;
+    const text = buildShareText(this.lastShareData);
+    let ok = false;
+
+    if (typeof navigator.clipboard?.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (!ok) {
+      // Fallback for older / non-HTTPS mobile browsers
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (ok) {
+      this.showShareHint('シェア文をコピーしました！');
+    } else {
+      this.showShareHint('コピーに失敗しました。長押しなどでコピーしてね');
+    }
   }
 
   private downloadResultImage(): void {
