@@ -66,7 +66,7 @@ export class BoySprite {
   public imgWidth = 620;
   public imgHeight = 730;
 
-  async load(src = '/boy.png'): Promise<void> {
+  async load(src = './boy.png'): Promise<void> {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     await new Promise<void>((resolve, reject) => {

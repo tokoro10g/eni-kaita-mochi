@@ -185,7 +185,7 @@ export class MochiGame {
 
   async init(): Promise<void> {
     try {
-      await this.boy.load('/boy.png');
+      await this.boy.load(`${import.meta.env.BASE_URL}boy.png`);
     } catch (err) {
       console.error('Failed to load boy.png:', err);
     }
