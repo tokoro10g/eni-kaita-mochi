@@ -141,12 +141,12 @@ body {
 .result-image-wrap {
   margin: 0 auto 10px;
   width: 100%;
-  max-width: 200px;
+  max-width: 100%;
   border: 2.5px solid var(--ink);
   border-radius: 8px;
   overflow: hidden;
   background: #fff;
-  transform: rotate(-0.8deg);
+  transform: rotate(-0.5deg);
 }
 
 .result-image-wrap img {

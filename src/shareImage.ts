@@ -108,7 +108,7 @@ export async function dataUrlToPngBlob(dataUrl: string): Promise<Blob> {
 }
 
 /**
- * Draws a compact hand-drawn horizontal gauge for the redesigned result card.
+ * Draws a compact hand-drawn horizontal gauge for the landscape result card.
  */
 function drawResultGauge(
   ctx: CanvasRenderingContext2D,
@@ -125,14 +125,14 @@ function drawResultGauge(
   const clamped = Math.max(0, Math.min(100, value));
   ctx.save();
 
-  ctx.font = '20px Yomogi, sans-serif';
+  ctx.font = '21px Yomogi, sans-serif';
   ctx.fillStyle = '#1a1816';
   ctx.textAlign = 'left';
-  ctx.fillText(label, x, y - 8);
+  ctx.fillText(label, x, y - 9);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = valueColor;
-  ctx.fillText(`${Math.round(clamped)}%`, x + w, y - 8);
+  ctx.fillText(`${Math.round(clamped)}%`, x + w, y - 9);
 
   ctx.fillStyle = '#ffffff';
   traceSketchRect(ctx, x, y, w, h, seed, 1.3);
@@ -153,15 +153,57 @@ function drawResultGauge(
 }
 
 /**
- * Generates a single shareable PNG data URL featuring the clean boy+mochi+stomach scene
- * (without tea button or mute button) paired with a redesigned stats layout.
+ * Draws a tidy hand-drawn mini stat card (label on top, big value below).
+ */
+function drawMiniStatBox(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  label: string,
+  value: string,
+  subValue: string | null,
+  valueColor: string,
+  seed: number
+): void {
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+  traceSketchRect(ctx, x, y, w, h, seed, 1.3);
+  ctx.fill();
+  ctx.strokeStyle = '#1a1816';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  const cx = x + w * 0.5;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#555';
+  ctx.font = '18px Yomogi, sans-serif';
+  ctx.fillText(label, cx, y + 28);
+
+  ctx.fillStyle = valueColor;
+  ctx.font = '30px Yomogi, sans-serif';
+  ctx.fillText(value, cx, subValue ? y + 64 : y + 70);
+
+  if (subValue) {
+    ctx.fillStyle = '#c62828';
+    ctx.font = '14px Yomogi, sans-serif';
+    ctx.fillText(subValue, cx, y + 84);
+  }
+  ctx.restore();
+}
+
+/**
+ * Generates a 16:9 landscape (1200x675) shareable PNG ideal for SNS timelines (X, Bluesky, LINE, etc.):
+ * - Left: Large clean visual of the boy + mochi + throat + stomach + speech bubble
+ * - Right: Title, score & punchline, suffocation & green moisture gauges, 3 stat boxes, and PSA
  */
 export function generateResultImage(
   cleanSceneCanvas: HTMLCanvasElement,
   data: ResultShareData
 ): string {
-  const W = 720;
-  const H = 1040;
+  const W = 1200;
+  const H = 675;
   const out = document.createElement('canvas');
   out.width = W;
   out.height = H;
@@ -176,25 +218,12 @@ export function generateResultImage(
   traceSketchRect(ctx, 18, 18, W - 36, H - 36, 42, 2.5);
   ctx.stroke();
 
-  const { title } = getEndReasonLabel(data.endReason);
-
-  // Title & Result Header (no faux-bold on Yomogi!)
-  ctx.fillStyle = '#1a1816';
-  ctx.textAlign = 'center';
-  ctx.font = '42px Yomogi, sans-serif';
-  ctx.fillText('絵に描いた餅', W / 2, 74);
-
-  ctx.font = '32px Yomogi, sans-serif';
-  ctx.fillStyle = data.endReason === 'clear' ? '#2e7d32' : '#c62828';
-  ctx.fillText(title, W / 2, 118);
-
-  // Center HERO Scene: Boy + Mochi + Throat + Inflated Stomach (large & unobstructed!)
-  const maxSnapH = 472;
+  // --- LEFT COLUMN: HERO VISUAL (Boy + Mochi + Throat + Stomach + Speech Bubble) ---
+  const snapH = 548;
   const aspect = cleanSceneCanvas.width / cleanSceneCanvas.height;
-  const snapH = maxSnapH;
-  const snapW = Math.round(snapH * aspect);
-  const snapX = Math.round((W - snapW) / 2);
-  const snapY = 134;
+  const snapW = Math.round(snapH * aspect); // ~474px
+  const snapX = 48;
+  const snapY = Math.round((H - snapH) * 0.5); // 63
 
   ctx.save();
   ctx.fillStyle = '#ffffff';
@@ -205,53 +234,41 @@ export function generateResultImage(
   traceSketchRect(ctx, snapX - 4, snapY - 4, snapW + 8, snapH + 8, 99, 1.8);
   ctx.stroke();
 
-  // Small masking-tape strip at top of photo frame
-  ctx.fillStyle = 'rgba(240, 220, 150, 0.82)';
+  // Masking-tape strip at top of photo frame
+  ctx.fillStyle = 'rgba(240, 220, 150, 0.84)';
   ctx.save();
-  ctx.translate(W / 2, snapY - 5);
-  ctx.rotate(-0.04);
-  ctx.fillRect(-48, -11, 96, 22);
+  ctx.translate(snapX + snapW * 0.5, snapY - 5);
+  ctx.rotate(-0.035);
+  ctx.fillRect(-52, -11, 104, 22);
   ctx.strokeStyle = 'rgba(80, 65, 40, 0.35)';
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(-48, -11, 96, 22);
+  ctx.strokeRect(-52, -11, 104, 22);
   ctx.restore();
   ctx.restore();
 
-  // Redesigned Stats Section (Suffocation gauge + Moisture gauge + Vertical Time / Eaten / Waste)
-  const gaugeY = snapY + snapH + 46;
-  const suffColor =
-    data.suffocation < 45
-      ? '#f5b041'
-      : data.suffocation < 75
-        ? '#e74c3c'
-        : '#8e44ad';
-  const suffTextColor = data.suffocation >= 75 ? '#8e44ad' : '#333';
-  const moistColor = '#6cb85b';
-  const moistTextColor = '#2e6e24';
+  // --- RIGHT COLUMN: TITLE, SCORE, GAUGES, STATS & PSA ---
+  const rightX = snapX + snapW + 38; // ~560
+  const rightW = W - 46 - rightX; // ~594
+  const rightCx = rightX + rightW * 0.5;
 
-  drawResultGauge(ctx, 56, gaugeY, 286, 24, '息苦しさ', data.suffocation, suffColor, suffTextColor, 131);
-  drawResultGauge(ctx, 378, gaugeY, 286, 24, '水分ゲージ', data.moisture, moistColor, moistTextColor, 137);
+  const { title } = getEndReasonLabel(data.endReason);
 
-  // Vertical stat list (never overflows horizontally!)
-  const listStartY = gaugeY + 62;
-  const lineGap = 32;
-  const timeText = data.wasOvertime
-    ? '残り時間：0.0s（ロスタイム）'
-    : `残り時間：${data.timeLeft.toFixed(1)}s`;
-
+  // Title & Outcome
   ctx.textAlign = 'center';
-  ctx.font = '23px Yomogi, sans-serif';
-  ctx.fillStyle = '#3a3530';
-  ctx.fillText(timeText, W / 2, listStartY);
-  ctx.fillText(`食べた餅：${data.eatenCount}個`, W / 2, listStartY + lineGap);
-  ctx.fillStyle = data.wasteCount > 0 ? '#a84422' : '#3a3530';
-  ctx.fillText(`廃棄：${data.wasteCount}個`, W / 2, listStartY + lineGap * 2);
+  ctx.fillStyle = '#1a1816';
+  ctx.font = '42px Yomogi, sans-serif';
+  ctx.fillText('絵に描いた餅', rightCx, 88);
 
-  // Score Box
-  const boxY = listStartY + lineGap * 2 + 24;
+  ctx.font = '32px Yomogi, sans-serif';
+  ctx.fillStyle = data.endReason === 'clear' ? '#2e7d32' : '#c62828';
+  ctx.fillText(title, rightCx, 138);
+
+  // Score Dashed Box
+  const boxY = 160;
+  const boxH = 148;
   ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
-  traceSketchRect(ctx, 56, boxY, W - 112, 128, 155, 1.6);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+  traceSketchRect(ctx, rightX, boxY, rightW, boxH, 155, 1.6);
   ctx.fill();
   ctx.strokeStyle = '#1a1816';
   ctx.lineWidth = 2.6;
@@ -262,17 +279,100 @@ export function generateResultImage(
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#1a1816';
-  ctx.font = '48px Yomogi, sans-serif';
-  ctx.fillText(`記録: ${data.score} kcal`, W / 2, boxY + 62);
+  ctx.font = '54px Yomogi, sans-serif';
+  ctx.fillText(`記録: ${data.score} kcal`, rightCx, boxY + 72);
 
   ctx.fillStyle = '#b84a14';
   ctx.font = '24px Yomogi, sans-serif';
-  ctx.fillText('（※ただし絵なので、実質 0 kcal です）', W / 2, boxY + 104);
+  ctx.fillText('（※ただし絵なので、実質 0 kcal です）', rightCx, boxY + 120);
+
+  // Side-by-side Horizontal Gauges (Suffocation + Green Moisture)
+  const gaugeY = 368;
+  const gaugeGap = 24;
+  const gaugeW = Math.floor((rightW - gaugeGap) * 0.5);
+  const suffColor =
+    data.suffocation < 45
+      ? '#f5b041'
+      : data.suffocation < 75
+        ? '#e74c3c'
+        : '#8e44ad';
+  const suffTextColor = data.suffocation >= 75 ? '#8e44ad' : '#333';
+  const moistColor = '#6cb85b';
+  const moistTextColor = '#2e6e24';
+
+  drawResultGauge(
+    ctx,
+    rightX,
+    gaugeY,
+    gaugeW,
+    26,
+    '息苦しさ',
+    data.suffocation,
+    suffColor,
+    suffTextColor,
+    131
+  );
+  drawResultGauge(
+    ctx,
+    rightX + gaugeW + gaugeGap,
+    gaugeY,
+    gaugeW,
+    26,
+    '水分ゲージ',
+    data.moisture,
+    moistColor,
+    moistTextColor,
+    137
+  );
+
+  // 3 Mini Stat Boxes: Remaining Time / Eaten / Waste
+  const statY = 432;
+  const statH = 96;
+  const statGap = 16;
+  const statW = Math.floor((rightW - statGap * 2) / 3);
+
+  drawMiniStatBox(
+    ctx,
+    rightX,
+    statY,
+    statW,
+    statH,
+    '残り時間',
+    data.wasOvertime ? '0.0s' : `${data.timeLeft.toFixed(1)}s`,
+    data.wasOvertime ? 'ロスタイム' : null,
+    data.timeLeft <= 0 ? '#c62828' : '#1a1816',
+    161
+  );
+  drawMiniStatBox(
+    ctx,
+    rightX + statW + statGap,
+    statY,
+    statW,
+    statH,
+    '食べた餅',
+    `${data.eatenCount}個`,
+    null,
+    '#1a1816',
+    162
+  );
+  drawMiniStatBox(
+    ctx,
+    rightX + (statW + statGap) * 2,
+    statY,
+    statW,
+    statH,
+    '廃棄',
+    `${data.wasteCount}個`,
+    null,
+    data.wasteCount > 0 ? '#a84422' : '#1a1816',
+    163
+  );
 
   // Bottom PSA line
+  ctx.textAlign = 'center';
   ctx.fillStyle = '#555';
   ctx.font = '22px Yomogi, sans-serif';
-  ctx.fillText('※本物の餅はよく噛んで食べましょう', W / 2, H - 36);
+  ctx.fillText('※本物の餅はよく噛んで食べましょう', rightCx, 594);
 
   return out.toDataURL('image/png');
 }
